@@ -1,0 +1,66 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Prisma Schema – AI Answer Sheet Evaluator
+// Phase 1 + Phase 2: Authentication, Users, RBAC
+// Future phases will add: Exams, Questions, Submissions, Evaluations, Research
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+  RESEARCHER
+}
+
+enum Language {
+  TAMIL
+  SINHALA
+  ENGLISH
+}
+
+// ─── User ────────────────────────────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(uuid())
+  fullName          String    @db.VarChar(255)
+  email             String    @unique @db.VarChar(255)
+  passwordHash      String    @db.Text
+  role              Role      @default(STUDENT)
+  preferredLanguage Language  @default(ENGLISH)
+  isActive          Boolean   @default(true)
+
+  // Password reset
+  passwordResetToken     String?   @db.Text
+  passwordResetExpiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations (future phases)
+  // examinations   Examination[]
+  // submissions    Submission[]
+  // teacherReviews TeacherReview[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+// ─── Future phase tables will be added below ─────────────────────────────────
+// Phase 3: Examination, Question, MarkingScheme, RubricCriteria
+// Phase 4: Submission, SubmissionPage
+// Phase 5: OcrResult
+// Phase 6: AiScore
+// Phase 7: TeacherReview, PublishedResult
+// Phase 9: ResearchExperiment, ModelRunLog

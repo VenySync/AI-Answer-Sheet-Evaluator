@@ -1,0 +1,79 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import { config } from "./config";
+import { logger } from "./utils/logger";
+import { apiRateLimiter } from "./middleware/rateLimiter";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { authRouter } from "./modules/auth/auth.routes";
+import { adminRouter } from "./modules/admin/admin.routes";
+import { prisma } from "./config/database";
+
+const app = express();
+
+// ─── Security middleware ──────────────────────────────────────────────────────
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+
+app.use(
+  cors({
+    origin: config.cors.origins,
+    credentials: true, // Required for cookies
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+// ─── Body parsing ─────────────────────────────────────────────────────────────
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// ─── Global rate limiting ─────────────────────────────────────────────────────
+app.use("/api", apiRateLimiter);
+
+// ─── Health check ─────────────────────────────────────────────────────────────
+app.get("/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+    service: "evaluator-backend",
+  });
+});
+
+// ─── API Routes ───────────────────────────────────────────────────────────────
+app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
+
+// Phase 3+ routes will be added here:
+// app.use("/api/exams", examsRouter);
+// app.use("/api/submissions", submissionsRouter);
+
+// ─── 404 and error handling ───────────────────────────────────────────────────
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+// ─── Start server ─────────────────────────────────────────────────────────────
+async function bootstrap() {
+  try {
+    await prisma.$connect();
+    logger.info("Connected to PostgreSQL.");
+
+    app.listen(config.port, () => {
+      logger.info(
+        `🚀  Backend running on http://localhost:${config.port} [${config.nodeEnv}]`
+      );
+    });
+  } catch (error) {
+    logger.error("Failed to start server:", error);
+    process.exit(1);
+  }
+}
+
+bootstrap();
+
+export { app }; // exported for tests
