@@ -10,7 +10,7 @@
 |-------|-------------|--------|
 | 1 | Architecture, scaffold, DB schema | ✅ Complete |
 | 2 | Authentication, User Management, RBAC | ✅ Complete |
-| 3 | Exam & Question Management | ⏳ Pending |
+| 3 | Exam & Question Management | ✅ Complete |
 | 4 | Answer Sheet Upload Pipeline | ⏳ Pending |
 | 5 | OCR Pipeline (PaddleOCR + TrOCR) | ⏳ Pending |
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ⏳ Pending |

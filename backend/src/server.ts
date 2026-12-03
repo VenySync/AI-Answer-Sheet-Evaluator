@@ -8,6 +8,10 @@ import { apiRateLimiter } from "./middleware/rateLimiter";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { authRouter } from "./modules/auth/auth.routes";
 import { adminRouter } from "./modules/admin/admin.routes";
+import { subjectsRouter } from "./modules/subjects/subjects.routes";
+import { examsRouter } from "./modules/exams/exams.routes";
+import { questionsRouter } from "./modules/questions/questions.routes";
+import { markingSchemesRouter } from "./modules/marking-schemes/marking-schemes.routes";
 import { prisma } from "./config/database";
 
 const app = express();
@@ -49,9 +53,15 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
 
-// Phase 3+ routes will be added here:
-// app.use("/api/exams", examsRouter);
-// app.use("/api/submissions", submissionsRouter);
+// Phase 3
+app.use("/api/subjects", subjectsRouter);
+app.use("/api/exams", examsRouter);
+app.use("/api/exams/:examId/questions", questionsRouter);
+app.use("/api/questions/:questionId/marking-scheme", markingSchemesRouter);
+
+// Future phase routes:
+// Phase 4: app.use("/api/submissions", submissionsRouter);
+// Phase 7: app.use("/api/teacher/reviews", teacherReviewsRouter);
 
 // ─── 404 and error handling ───────────────────────────────────────────────────
 app.use(notFoundHandler);

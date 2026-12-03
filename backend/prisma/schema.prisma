@@ -46,10 +46,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations (future phases)
-  // examinations   Examination[]
-  // submissions    Submission[]
-  // teacherReviews TeacherReview[]
+  // Relations
+  exams          Exam[]
+  // submissions    Submission[]       (Phase 4)
+  // teacherReviews TeacherReview[]    (Phase 7)
 
   @@index([email])
   @@index([role])
@@ -57,8 +57,153 @@ model User {
   @@map("users")
 }
 
+// ─── Phase 3: Exam and Question Management ───────────────────────────────────
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  COMPLETED
+  ARCHIVED
+}
+
+enum QuestionType {
+  SHORT_ANSWER
+  LONG_ANSWER
+  ESSAY
+  STRUCTURED
+}
+
+// ─── Subject ─────────────────────────────────────────────────────────────────
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String   @db.VarChar(255)
+  code        String   @unique @db.VarChar(50)
+  description String?  @db.Text
+  language    Language @default(ENGLISH)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exams Exam[]
+
+  @@index([code])
+  @@index([language])
+  @@map("subjects")
+}
+
+// ─── Exam ─────────────────────────────────────────────────────────────────────
+
+model Exam {
+  id               String     @id @default(uuid())
+  title            String     @db.VarChar(255)
+  description      String?    @db.Text
+  subjectId        String
+  createdByUserId  String
+  academicYear     String     @db.VarChar(20)
+  language         Language   @default(ENGLISH)
+  durationMinutes  Int
+  startDate        DateTime?
+  endDate          DateTime?
+  maxMarks         Decimal    @db.Decimal(8, 2)
+  passMarks        Decimal    @db.Decimal(8, 2)
+  status           ExamStatus @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  createdBy   User     @relation(fields: [createdByUserId], references: [id])
+  questions   Question[]
+
+  @@index([subjectId])
+  @@index([createdByUserId])
+  @@index([status])
+  @@index([language])
+  @@index([academicYear])
+  @@map("exams")
+}
+
+// ─── Question ────────────────────────────────────────────────────────────────
+
+model Question {
+  id             String       @id @default(uuid())
+  examId         String
+  questionNumber Int
+  questionText   String       @db.Text
+  questionType   QuestionType @default(SHORT_ANSWER)
+  marks          Decimal      @db.Decimal(8, 2)
+  instructions   String?      @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam          Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subQuestions  SubQuestion[]
+  markingScheme MarkingScheme?
+
+  @@unique([examId, questionNumber])
+  @@index([examId])
+  @@map("questions")
+}
+
+// ─── SubQuestion ─────────────────────────────────────────────────────────────
+
+model SubQuestion {
+  id         String  @id @default(uuid())
+  questionId String
+  subNumber  String  @db.VarChar(10)
+  text       String  @db.Text
+  marks      Decimal @db.Decimal(8, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, subNumber])
+  @@index([questionId])
+  @@map("sub_questions")
+}
+
+// ─── MarkingScheme ───────────────────────────────────────────────────────────
+
+model MarkingScheme {
+  id          String   @id @default(uuid())
+  questionId  String   @unique
+  description String?  @db.Text
+  totalMarks  Decimal  @db.Decimal(8, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  question   Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  criteria   MarkingCriterion[]
+
+  @@map("marking_schemes")
+}
+
+// ─── MarkingCriterion ────────────────────────────────────────────────────────
+
+model MarkingCriterion {
+  id              String  @id @default(uuid())
+  markingSchemeId String
+  criterionText   String  @db.Text
+  description     String? @db.Text
+  marks           Decimal @db.Decimal(8, 2)
+  order           Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  markingScheme MarkingScheme @relation(fields: [markingSchemeId], references: [id], onDelete: Cascade)
+
+  @@index([markingSchemeId])
+  @@index([markingSchemeId, order])
+  @@map("marking_criteria")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 3: Examination, Question, MarkingScheme, RubricCriteria
 // Phase 4: Submission, SubmissionPage
 // Phase 5: OcrResult
 // Phase 6: AiScore
