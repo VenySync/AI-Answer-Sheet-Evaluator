@@ -40,7 +40,8 @@ export default function TeacherDashboard() {
           <p className="text-sm text-gray-500 mt-1">
             Create exams, questions, and marking schemes.
           </p>
-          <p className="text-xs text-blue-600 mt-3 font-medium">Available in Phase 3</p>
+          <p className="text-xs text-green-600 mt-3 font-medium">✓ Available Now</p>
+          <a href="/teacher/exams" className="text-xs text-primary-600 hover:underline font-medium block mt-1">Go to Exams →</a>
         </div>
 
         <div className="dashboard-card bg-yellow-50 border-yellow-200">
