@@ -57,7 +57,7 @@ app.use("/api/admin", adminRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// ─── Start server ─────────────────────────────────────────────────────────────
+// ─── Start server (only when run directly, not imported by tests) ─────────────
 async function bootstrap() {
   try {
     await prisma.$connect();
@@ -74,6 +74,10 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+// require.main === module is true only when Node executes this file directly.
+// When Jest imports it, require.main points to Jest's runner — not this file.
+if (require.main === module) {
+  bootstrap();
+}
 
 export { app }; // exported for tests

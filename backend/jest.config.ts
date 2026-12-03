@@ -1,5 +1,8 @@
 import type { Config } from "jest";
 
+// Set test environment before anything else
+process.env["NODE_ENV"] = "test";
+
 const config: Config = {
   preset: "ts-jest",
   testEnvironment: "node",
