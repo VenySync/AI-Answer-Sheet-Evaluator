@@ -11,7 +11,7 @@
 | 1 | Architecture, scaffold, DB schema | ✅ Complete |
 | 2 | Authentication, User Management, RBAC | ✅ Complete |
 | 3 | Exam & Question Management | ✅ Complete |
-| 4 | Answer Sheet Upload Pipeline | ⏳ Pending |
+| 4 | Answer Sheet Upload Pipeline | ✅ Complete |
 | 5 | OCR Pipeline (PaddleOCR + TrOCR) | ⏳ Pending |
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ⏳ Pending |
 | 7 | Teacher Review & Approval Workflow | ⏳ Pending |
@@ -19,6 +19,112 @@
 | 9 | Research Dashboard & Metrics | ⏳ Pending |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 4 — What Was Completed
+
+### Backend
+
+**Upload API**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/answer-sheets/upload` | STUDENT / ADMIN | Upload an answer sheet (multipart/form-data, field: `answerSheet`) |
+| GET | `/api/answer-sheets` | JWT | Paginated list; students see only their own |
+| GET | `/api/answer-sheets/:id` | JWT | Full detail of one submission |
+| GET | `/api/answer-sheets/:id/status` | JWT | Lightweight status poll |
+| GET | `/api/answer-sheets/:id/file` | JWT | Stream raw file to authorised user |
+| DELETE | `/api/answer-sheets/:id` | JWT | Delete PENDING sheet (student: own only; admin: any) |
+
+**File validation**
+- Accepted types: PDF, JPG/JPEG, PNG
+- Validated on magic bytes (not just the MIME header or file extension)
+- Configured max size (default 20 MB, overridable via `MAX_UPLOAD_SIZE_MB`)
+- One submission per student per exam enforced at DB level (`@@unique([studentId, examId])`)
+
+**Storage**
+- Files stored **outside the web root** (`./uploads/` by default, configurable via `UPLOAD_DIR`)
+- Internal storage key format: `{year}/{examId}/{uuid}{ext}` — never returned in any API response
+- Path-traversal guard (`safeJoin`) in `storageService.ts`
+- Abstracted behind `saveFile` / `deleteFile` / `getFilePath` interface ready for S3 swap
+
+**Security**
+- Students cannot read or delete another student's sheet
+- Teachers and Admins can list / view all sheets
+- `storageKey` (filesystem path) is stripped from every API response
+- `fileSizeBytes` serialised as `string` in JSON (BigInt safety)
+
+**New packages**
+- `multer` + `@types/multer` — multipart upload with in-memory buffer (validation before disk write)
+- `file-type@16` — CJS-compatible magic-byte detection
+- `pdf-parse` + `@types/pdf-parse` — PDF page-count extraction
+
+**Tests**
+- 15 new integration tests for the answer-sheets module
+- 93/93 total tests pass (auth: 13, admin: 15, exams: 20, questions: 15, marking-schemes: 15, answer-sheets: 15)
+
+### Frontend
+
+**Student pages**
+- `/student/answer-sheets` — paginated submission list with status badges and delete
+- `/student/answer-sheets/upload` — drag-and-drop upload form with real-time progress bar, client-side file-type/size validation, exam selector
+
+**Teacher / Admin pages**
+- `/teacher/answer-sheets` — full submission table filterable by exam ID, student ID, and status; view/delete actions
+
+**Dashboard updates**
+- Student dashboard: "Submit Answer Sheet" card is now live with Upload and My Submissions links
+- Teacher dashboard: new "Student Submissions" card linking to `/teacher/answer-sheets`
+
+### New environment variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `UPLOAD_DIR` | `./uploads` | Directory where answer sheet files are stored (outside web root) |
+| `MAX_UPLOAD_SIZE_MB` | `20` | Maximum upload size in megabytes |
+
+---
+
+## Phase 3 — What Was Completed
+
+### Backend
+
+**Subject Management**
+- `GET    /api/exams/subjects` — list all subjects
+- `POST   /api/exams/subjects` — create subject (TEACHER / ADMIN)
+
+**Exam CRUD**
+- `GET    /api/exams` — paginated, filterable list
+- `POST   /api/exams` — create exam (TEACHER / ADMIN)
+- `GET    /api/exams/:id` — get exam with questions and marking scheme
+- `PATCH  /api/exams/:id` — update exam
+- `DELETE /api/exams/:id` — delete exam
+
+**Question CRUD**
+- `GET    /api/exams/:examId/questions` — list questions
+- `POST   /api/exams/:examId/questions` — create question
+- `GET    /api/exams/:examId/questions/:id` — single question
+- `PATCH  /api/exams/:examId/questions/:id` — update question
+- `DELETE /api/exams/:examId/questions/:id` — delete question
+
+**Marking Scheme CRUD**
+- `GET    /api/exams/:examId/marking-scheme` — get scheme
+- `POST   /api/exams/:examId/marking-scheme` — create scheme
+- `PATCH  /api/exams/:examId/marking-scheme` — update scheme
+- `DELETE /api/exams/:examId/marking-scheme` — delete scheme
+
+**Tests**
+- 65 new integration tests (exams: 20, questions: 15, marking-schemes: 15 + existing 15 each for auth/admin)
+- All 78 Phase 2+3 tests pass
+
+### Frontend (Phase 3)
+- `/teacher/exams` — exam list with create/delete
+- `/teacher/exams/create` — create exam form
+- `/teacher/exams/[id]` — exam detail with questions list
+- `/teacher/exams/[id]/edit` — edit exam
+- `/teacher/exams/[id]/questions` — full question management
+- `/teacher/exams/[id]/questions/create` — add question
 
 ---
 
@@ -53,34 +159,14 @@
 - Rate limiting: 10 req / 15 min on auth endpoints; 200 req / 15 min globally (disabled in test)
 - Helmet security headers
 - CORS restricted to configured origins
-- Deactivated users blocked on every request (checked in `authenticate` middleware)
+- Deactivated users blocked on every request
 
-**Tests**
-- 28 integration tests covering all auth and admin API endpoints — all passing
-- Tests use the real PostgreSQL database (clean up after each run)
+**Tests** — 28 integration tests covering all auth and admin endpoints
 
-### Frontend (Next.js 14 / TypeScript / Tailwind CSS)
-
-**Auth pages**
-- `/login` — Email + password with error display and toast feedback
-- `/register` — Student self-registration with language preference
-- `/forgot-password` — Request reset link (user-enumeration safe)
-- `/reset-password` — Token-based password reset
-
-**Admin pages**
-- `/admin/dashboard` — Live stats (total users, per-role counts)
-- `/admin/users` — Searchable, filterable paginated user table with activate/deactivate
-- `/admin/users/create` — Create a user with any role
-- `/admin/users/[id]` — View details, change role, activate/deactivate, delete
-
-**Role dashboards (protected)**
-- `/student/dashboard`, `/teacher/dashboard`, `/researcher/dashboard`
-
-**Infrastructure**
-- `AuthContext` — Global auth state, login/logout
-- `useRequireAuth` hook — Redirects unauthenticated or wrong-role users
-- `apiClient` — Axios with HttpOnly cookie + in-memory token fallback
-- `/unauthorized` page
+### Frontend (Phase 2)
+- `/login`, `/register`, `/forgot-password`, `/reset-password`
+- `/admin/dashboard`, `/admin/users`, `/admin/users/create`, `/admin/users/[id]`
+- Role dashboards: `/student/dashboard`, `/teacher/dashboard`, `/researcher/dashboard`
 
 ---
 
@@ -106,24 +192,18 @@
 - Docker + Docker Compose (for PostgreSQL & Redis)
 - npm
 
----
-
 ### 1. Clone and configure environment
 
 ```bash
 cp .env.example .env
-# Edit .env — set DATABASE_URL and JWT_SECRET at minimum
+# Edit .env — set DATABASE_URL, JWT_SECRET, UPLOAD_DIR, MAX_UPLOAD_SIZE_MB
 ```
-
----
 
 ### 2. Start PostgreSQL and Redis via Docker
 
 ```bash
 docker compose up postgres redis -d
 ```
-
----
 
 ### 3. Backend setup
 
@@ -135,8 +215,6 @@ npm run db:seed          # creates admin@evaluator.local / Admin@123
 npm run dev              # starts on http://localhost:4000
 ```
 
----
-
 ### 4. Frontend setup
 
 ```bash
@@ -145,9 +223,7 @@ npm install
 npm run dev              # starts on http://localhost:3000
 ```
 
----
-
-### 5. AI Service setup (optional for Phase 2)
+### 5. AI Service setup (optional for Phase 4)
 
 ```bash
 cd ai-service
@@ -167,7 +243,7 @@ npm test
 ```
 
 Tests require a running PostgreSQL instance (`docker compose up postgres -d`).  
-28 tests cover auth, admin CRUD, RBAC, rate limiting, and deactivated-user enforcement.
+93 tests cover auth, admin CRUD, RBAC, exam/question/marking-scheme management, and answer-sheet upload.
 
 ---
 
@@ -183,9 +259,6 @@ Tests require a running PostgreSQL instance (`docker compose up postgres -d`).
 ---
 
 ## API Documentation
-
-The backend auto-generates OpenAPI docs at:  
-`http://localhost:4000` (Swagger will be added in Phase 3)
 
 ### Auth Endpoints
 
@@ -211,6 +284,25 @@ The backend auto-generates OpenAPI docs at:
 | PATCH | `/api/admin/users/:id/status` | ADMIN | Activate / deactivate |
 | DELETE | `/api/admin/users/:id` | ADMIN | Delete user |
 
+### Answer Sheet Upload Endpoints
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/answer-sheets/upload` | STUDENT / ADMIN | Upload answer sheet file (field: `answerSheet`) |
+| GET | `/api/answer-sheets` | JWT | List submissions (paginated; students see own only) |
+| GET | `/api/answer-sheets/:id` | JWT | Get single submission detail |
+| GET | `/api/answer-sheets/:id/status` | JWT | Poll upload status |
+| GET | `/api/answer-sheets/:id/file` | JWT | Download / view the raw file |
+| DELETE | `/api/answer-sheets/:id` | JWT | Delete PENDING submission |
+
+**Upload request (multipart/form-data)**
+
+| Field | Type | Required | Notes |
+|-------|------|----------|-------|
+| `answerSheet` | File | Yes | PDF, JPG, JPEG, or PNG; max 20 MB |
+| `examId` | string | Yes | UUID of the target exam |
+| `notes` | string | No | Optional student notes |
+
 ---
 
 ## User Roles
@@ -218,7 +310,7 @@ The backend auto-generates OpenAPI docs at:
 | Role | Registration | Permissions |
 |------|-------------|-------------|
 | STUDENT | Public self-register | Submit answer sheets, view own results |
-| TEACHER | Admin creates account | Manage exams, review AI marks |
+| TEACHER | Admin creates account | Manage exams, view all submissions, review AI marks |
 | RESEARCHER | Admin creates account | Access research dashboard, model metrics |
 | ADMIN | Seeded or admin creates | Full system access |
 
@@ -234,10 +326,12 @@ The backend auto-generates OpenAPI docs at:
 - JWT also returned in response body for SPA/API clients
 - Role-based authorization on every protected endpoint
 - Password reset tokens expire after 60 minutes (configurable)
-- Reset tokens stored hashed-equivalent (single-use, cleared after use)
 - Rate limiting: 10 requests per 15 min on auth endpoints (disabled in test environment)
 - Helmet security headers on all responses
 - CORS restricted to configured origins
+- File uploads validated on magic bytes before writing to disk
+- Storage keys (filesystem paths) never exposed in API responses
+- Path-traversal guard on all file operations
 - AI marks can never become official results without teacher approval (enforced in DB and API)
 
 ---
@@ -246,17 +340,30 @@ The backend auto-generates OpenAPI docs at:
 
 ```
 project-root/
-├── frontend/           Next.js app (TypeScript + Tailwind)
-├── backend/            Express API (TypeScript + Prisma)
-│   ├── prisma/         Database schema, migrations, seed
+├── frontend/                   Next.js app (TypeScript + Tailwind)
+│   └── src/app/
+│       ├── student/
+│       │   ├── dashboard/      Student dashboard
+│       │   ├── answer-sheets/  Submission list
+│       │   └── answer-sheets/upload/  Upload form
+│       ├── teacher/
+│       │   ├── dashboard/      Teacher dashboard
+│       │   ├── exams/          Exam management
+│       │   └── answer-sheets/  View all submissions
+│       └── admin/              Admin user management
+├── backend/                    Express API (TypeScript + Prisma)
+│   ├── prisma/                 Schema, migrations, seed
+│   ├── uploads/                Answer sheet storage (outside web root)
 │   └── src/
-│       ├── config/     Database and app config
-│       ├── middleware/  Auth, RBAC, validation, rate limiting
+│       ├── config/             Database and app config
+│       ├── middleware/         Auth, RBAC, validation, rate limiting
 │       ├── modules/
-│       │   ├── auth/   Register, login, password management + tests
-│       │   └── admin/  User management (ADMIN only) + tests
-│       └── utils/      Logger, email, JWT helpers
-├── ai-service/         FastAPI + Celery (Python)
+│       │   ├── auth/           Register, login, password management
+│       │   ├── admin/          User management (ADMIN only)
+│       │   ├── exams/          Exam / question / marking-scheme CRUD
+│       │   └── answer-sheets/  Upload pipeline + storage
+│       └── utils/              Logger, email, JWT helpers, storageService
+├── ai-service/                 FastAPI + Celery (Python)
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
