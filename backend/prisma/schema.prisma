@@ -48,6 +48,7 @@ model User {
 
   // Relations
   exams          Exam[]
+  answerSheets   AnswerSheet[]  @relation("StudentAnswerSheets")
   // submissions    Submission[]       (Phase 4)
   // teacherReviews TeacherReview[]    (Phase 7)
 
@@ -115,6 +116,7 @@ model Exam {
   subject     Subject  @relation(fields: [subjectId], references: [id])
   createdBy   User     @relation(fields: [createdByUserId], references: [id])
   questions   Question[]
+  answerSheets AnswerSheet[]
 
   @@index([subjectId])
   @@index([createdByUserId])
@@ -203,8 +205,58 @@ model MarkingCriterion {
   @@map("marking_criteria")
 }
 
+// ─── Phase 4: Answer Sheet Upload Pipeline ──────────────────────────────────
+
+enum UploadStatus {
+  PENDING    // just uploaded, awaiting processing
+  PROCESSING // OCR/AI pipeline running (Phase 5+)
+  PROCESSED  // pipeline complete
+  FAILED     // pipeline or validation error
+}
+
+model AnswerSheet {
+  id               String       @id @default(uuid())
+  studentId        String
+  examId           String
+  originalFilename String       @db.VarChar(500)
+  storageKey       String       @unique @db.VarChar(500)   // relative path inside UPLOAD_DIR, never exposed
+  mimeType         String       @db.VarChar(100)
+  fileSizeBytes    BigInt
+  pageCount        Int?
+  uploadStatus     UploadStatus @default(PENDING)
+  notes            String?      @db.Text                   // admin/teacher notes
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student User        @relation("StudentAnswerSheets", fields: [studentId], references: [id], onDelete: Cascade)
+  exam    Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  pages   AnswerSheetPage[]
+
+  @@unique([studentId, examId])   // one submission per student per exam
+  @@index([studentId])
+  @@index([examId])
+  @@index([uploadStatus])
+  @@map("answer_sheets")
+}
+
+model AnswerSheetPage {
+  id            String @id @default(uuid())
+  answerSheetId String
+  pageNumber    Int
+  storageKey    String @unique @db.VarChar(500)   // extracted page image path
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answerSheet AnswerSheet @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+
+  @@unique([answerSheetId, pageNumber])
+  @@index([answerSheetId])
+  @@map("answer_sheet_pages")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 4: Submission, SubmissionPage
 // Phase 5: OcrResult
 // Phase 6: AiScore
 // Phase 7: TeacherReview, PublishedResult

@@ -52,4 +52,9 @@ export const config = {
 
   frontendUrl: optional("FRONTEND_URL", "http://localhost:3000"),
   aiServiceUrl: optional("AI_SERVICE_URL", "http://localhost:8000"),
+
+  upload: {
+    dir: optional("UPLOAD_DIR", "./uploads"),
+    maxSizeMb: parseInt(optional("MAX_UPLOAD_SIZE_MB", "20"), 10),
+  },
 } as const;

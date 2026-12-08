@@ -12,7 +12,9 @@ import { subjectsRouter } from "./modules/subjects/subjects.routes";
 import { examsRouter } from "./modules/exams/exams.routes";
 import { questionsRouter } from "./modules/questions/questions.routes";
 import { markingSchemesRouter } from "./modules/marking-schemes/marking-schemes.routes";
+import { answerSheetsRouter } from "./modules/answer-sheets/answer-sheets.routes";
 import { prisma } from "./config/database";
+import { ensureUploadDir } from "./utils/storageService";
 
 const app = express();
 
@@ -59,6 +61,9 @@ app.use("/api/exams", examsRouter);
 app.use("/api/exams/:examId/questions", questionsRouter);
 app.use("/api/questions/:questionId/marking-scheme", markingSchemesRouter);
 
+// Phase 4
+app.use("/api/answer-sheets", answerSheetsRouter);
+
 // Future phase routes:
 // Phase 4: app.use("/api/submissions", submissionsRouter);
 // Phase 7: app.use("/api/teacher/reviews", teacherReviewsRouter);
@@ -70,6 +75,7 @@ app.use(errorHandler);
 // ─── Start server (only when run directly, not imported by tests) ─────────────
 async function bootstrap() {
   try {
+    ensureUploadDir();
     await prisma.$connect();
     logger.info("Connected to PostgreSQL.");
 
