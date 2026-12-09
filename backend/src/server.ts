@@ -15,6 +15,7 @@ import { markingSchemesRouter } from "./modules/marking-schemes/marking-schemes.
 import { answerSheetsRouter } from "./modules/answer-sheets/answer-sheets.routes";
 import { ocrRouter } from "./modules/ocr/ocr.routes";
 import { internalRouter } from "./modules/internal/internal.routes";
+import { evaluationRouter } from "./modules/evaluation/evaluation.routes";
 import { prisma } from "./config/database";
 import { ensureUploadDir } from "./utils/storageService";
 
@@ -68,6 +69,8 @@ app.use("/api/answer-sheets", answerSheetsRouter);
 // Phase 5
 app.use("/api/answer-sheets/:id/ocr", ocrRouter);
 app.use("/api/internal", internalRouter);
+// Phase 6
+app.use("/api/answer-sheets/:id/evaluation", evaluationRouter);
 
 // Future phase routes:
 // Phase 4: app.use("/api/submissions", submissionsRouter);

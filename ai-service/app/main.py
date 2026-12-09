@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.ocr_router import router as ocr_router
+from app.api.evaluation_router import router as evaluation_router
 
 app = FastAPI(
     title="AI Answer Sheet Evaluator — AI Service",
@@ -27,13 +28,16 @@ def health_check():
     return {
         "status": "ok",
         "service": "ai-service",
-        "phase": "5 — OCR pipeline",
+        "phase": "5+6 — OCR + NLP evaluation pipeline",
         "ocr": "PaddleOCR (English) + Tesseract (Tamil/Sinhala) + TrOCR fallback",
     }
 
 
 # Phase 5: OCR routes
 app.include_router(ocr_router)
+
+# Phase 6: Evaluation routes
+app.include_router(evaluation_router)
 
 # Phase 6+: Evaluation routes
 # from app.api import eval_router

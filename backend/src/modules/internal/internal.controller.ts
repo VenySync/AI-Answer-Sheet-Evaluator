@@ -1,12 +1,13 @@
 /**
- * Internal Controller — Phase 5
- *
- * Receives OCR results from the AI service worker via shared-secret auth.
- * NOT exposed to end users — machine-to-machine only.
+ * Internal Controller — Phase 5 + 6
  */
 import { Request, Response, NextFunction } from "express";
-import { OcrCallbackBodySchema, RegisterPagesBodySchema } from "./internal.validators";
-import { handleOcrCallback, registerPages } from "./internal.service";
+import {
+  OcrCallbackBodySchema,
+  RegisterPagesBodySchema,
+  EvaluationCallbackBodySchema,
+} from "./internal.validators";
+import { handleOcrCallback, registerPages, handleEvaluationCallback } from "./internal.service";
 
 /**
  * POST /api/internal/ocr-callback
@@ -63,6 +64,34 @@ export async function registerPagesHandler(
       success: true,
       data: { pageIds },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/internal/evaluation-callback
+ * Called by the AI service Celery worker to deliver NLP evaluation scores.
+ */
+export async function evaluationCallbackHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const parsed = EvaluationCallbackBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid evaluation callback body.",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    await handleEvaluationCallback(parsed.data);
+
+    res.status(200).json({ success: true, message: "Evaluation callback processed." });
   } catch (err) {
     next(err);
   }

@@ -13,7 +13,7 @@ redis==5.0.4
 psycopg2-binary==2.9.9
 sqlalchemy==2.0.29
 
-# ─── HTTP client (for OCR callbacks) ─────────────────────────────────────────
+# ─── HTTP client (for callbacks) ─────────────────────────────────────────────
 httpx==0.27.0
 
 # ─── Utilities ────────────────────────────────────────────────────────────────
@@ -30,8 +30,7 @@ numpy==1.26.4
 pdf2image==1.17.0
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Phase 5 OCR engines
-# Install ALL three for full language support.
+# Phase 5: OCR engines
 # Each engine is imported lazily — the service starts without them but
 # individual tasks will fail if the required engine is missing.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -54,7 +53,25 @@ pytesseract==0.3.10
 torch==2.3.0
 transformers==4.40.0
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Phase 6: NLP Evaluation
+#
+# sentence-transformers — LaBSE multilingual sentence embeddings
+#
+# LaBSE (Language-agnostic BERT Sentence Embeddings):
+#   - Supports 109 languages including Tamil and Sinhala
+#   - Model size: ~471 MB (downloaded from Hugging Face on first run)
+#   - CPU-compatible, no GPU required
+#   - Set HF_HOME env var to control model cache location
+#
+# Fallback: paraphrase-MiniLM-L6-v2 (~80 MB, English-only)
+#   Used when LaBSE is unavailable; Tamil/Sinhala quality degraded
+#
+# PERFORMANCE NOTE: LaBSE on CPU encodes ~10–50 sentences/second depending
+# on hardware. For large answer sheets, expect 1–5 seconds per criterion.
+# ─────────────────────────────────────────────────────────────────────────────
+sentence-transformers==2.7.0
+
 # ─── Testing ──────────────────────────────────────────────────────────────────
 pytest==8.2.0
 pytest-asyncio==0.23.6
-httpx==0.27.0

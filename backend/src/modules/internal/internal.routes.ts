@@ -1,19 +1,18 @@
 /**
- * Internal Routes — Phase 5
- *
+ * Internal Routes — Phase 5 + 6
  * Protected by shared INTERNAL_API_SECRET header.
- * Not guarded by JWT — this is machine-to-machine only.
+ * Not guarded by JWT — machine-to-machine only.
  */
 import { Router, Request, Response, NextFunction } from "express";
 import { config } from "../../config";
-import { ocrCallbackHandler, registerPagesHandler } from "./internal.controller";
+import {
+  ocrCallbackHandler,
+  registerPagesHandler,
+  evaluationCallbackHandler,
+} from "./internal.controller";
 
 export const internalRouter = Router();
 
-/**
- * Middleware: verify x-internal-secret header.
- * Rejects with 401 if the secret does not match.
- */
 function requireInternalSecret(
   req: Request,
   res: Response,
@@ -30,8 +29,8 @@ function requireInternalSecret(
   next();
 }
 
-// All internal routes require the shared secret
 internalRouter.use(requireInternalSecret);
 
-internalRouter.post("/ocr-callback", ocrCallbackHandler);
-internalRouter.post("/register-pages", registerPagesHandler);
+internalRouter.post("/ocr-callback",         ocrCallbackHandler);
+internalRouter.post("/register-pages",       registerPagesHandler);
+internalRouter.post("/evaluation-callback",  evaluationCallbackHandler);

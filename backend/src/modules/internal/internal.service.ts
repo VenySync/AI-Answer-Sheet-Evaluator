@@ -1,12 +1,12 @@
 /**
- * Internal Service — Phase 5
+ * Internal Service — Phase 5 + 6
  *
- * Handles the OCR callback and page registration from the AI service worker.
- * Updates AnswerSheet status and persists OcrResult rows.
+ * Handles OCR callback, page registration, and evaluation callback
+ * from the AI service worker.
  */
 import { prisma } from "../../config/database";
 import { logger } from "../../utils/logger";
-import { OcrCallbackBody } from "./internal.validators";
+import { OcrCallbackBody, EvaluationCallbackBody } from "./internal.validators";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -140,5 +140,91 @@ export async function handleOcrCallback(body: OcrCallbackBody): Promise<void> {
 
   logger.info(
     `OCR callback processed for sheet ${answerSheetId}: ${pages.length} page(s) saved.`
+  );
+
+  // Phase 6: auto-dispatch evaluation job after successful OCR
+  // Import here to avoid circular dependency at module load time
+  setImmediate(async () => {
+    try {
+      const { dispatchEvaluationJob } = await import("../evaluation/evaluation.service");
+      await dispatchEvaluationJob(answerSheetId);
+    } catch (err) {
+      logger.warn(`Auto-dispatch of evaluation job failed for ${answerSheetId}: ${(err as Error).message}`);
+    }
+  });
+}
+
+// ─── Evaluation Callback ──────────────────────────────────────────────────────
+
+/**
+ * Handle the POST /api/internal/evaluation-callback from the AI service.
+ * Saves AiScore rows and updates evaluationStatus on the AnswerSheet.
+ */
+export async function handleEvaluationCallback(
+  body: EvaluationCallbackBody
+): Promise<void> {
+  const { answerSheetId, status, errorMessage, scores } = body;
+
+  const sheet = await prisma.answerSheet.findUnique({
+    where: { id: answerSheetId },
+  });
+
+  if (!sheet) {
+    const err = new Error(`Answer sheet ${answerSheetId} not found.`);
+    (err as { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  if (status === "FAILED") {
+    await prisma.answerSheet.update({
+      where: { id: answerSheetId },
+      data: { evaluationStatus: "FAILED" },
+    });
+    logger.warn(`Evaluation failed for sheet ${answerSheetId}: ${errorMessage ?? "no detail"}`);
+    return;
+  }
+
+  // status === "COMPLETED"
+  if (!scores || scores.length === 0) {
+    await prisma.answerSheet.update({
+      where: { id: answerSheetId },
+      data: { evaluationStatus: "COMPLETED" },
+    });
+    return;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Delete previous scores (idempotent)
+    await tx.aiScore.deleteMany({ where: { answerSheetId } });
+
+    for (const score of scores) {
+      await tx.aiScore.create({
+        data: {
+          answerSheetId,
+          questionId: score.questionId,
+          criterionId: score.criterionId ?? null,
+          studentText: score.studentText,
+          referenceText: score.referenceText,
+          similarityScore: score.similarityScore,
+          awardedMarks: score.awardedMarks,
+          maxMarks: score.maxMarks,
+          rationale: score.rationale ?? null,
+          modelUsed: score.modelUsed,
+          processingTimeMs: score.processingTimeMs,
+          metadata: score.metadata
+            ? (score.metadata as import("@prisma/client").Prisma.InputJsonValue)
+            : undefined,
+        },
+      });
+    }
+
+    await tx.answerSheet.update({
+      where: { id: answerSheetId },
+      data: { evaluationStatus: "COMPLETED" },
+    });
+  });
+
+  logger.info(
+    `Evaluation callback processed for sheet ${answerSheetId}: ${scores.length} score(s) saved.`
   );
 }
