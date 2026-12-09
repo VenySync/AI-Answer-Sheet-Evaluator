@@ -13,12 +13,95 @@
 | 3 | Exam & Question Management | ✅ Complete |
 | 4 | Answer Sheet Upload Pipeline | ✅ Complete |
 | 5 | OCR Pipeline (PaddleOCR + TrOCR) | ✅ Complete |
-| 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ⏳ Pending |
+| 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ✅ Complete |
 | 7 | Teacher Review & Approval Workflow | ⏳ Pending |
 | 8 | Student Results & Feedback | ⏳ Pending |
 | 9 | Research Dashboard & Metrics | ⏳ Pending |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 6 — What Was Completed
+
+### NLP Model: LaBSE
+
+**Model:** `google/labse` via `sentence-transformers==2.7.0`
+
+| Property | Detail |
+|----------|--------|
+| Languages | 109 languages including Tamil and Sinhala |
+| Approach | Multilingual sentence embeddings + cosine similarity |
+| Model size | ~471 MB (downloaded from HuggingFace on first run) |
+| CPU compatible | ✓ No GPU required |
+| Fallback | `paraphrase-MiniLM-L6-v2` (~80 MB, English only) |
+
+**Scoring:** similarity score (0–1) × criterion max marks = awarded marks (proportional, non-negative, capped at max)
+
+**Documented limitation:** Semantic similarity is a proxy for correctness, not a perfect grading signal. For Tamil and Sinhala, LaBSE embeddings are supported but may underperform on highly domain-specific answer text. All scores are provisional and require teacher approval.
+
+### Backend (Phase 6)
+
+**New routes:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/answer-sheets/:id/evaluation` | JWT | AI scores grouped by question (students: own only) |
+| POST | `/api/answer-sheets/:id/evaluation/trigger` | TEACHER/ADMIN | Trigger or re-trigger evaluation |
+| POST | `/api/internal/evaluation-callback` | x-internal-secret | AI service posts scores |
+
+**Flow:**
+1. OCR callback completes → `setImmediate` auto-dispatches evaluation job
+2. Backend sets `evaluationStatus → QUEUED`, sends job to `POST /api/evaluation/process`
+3. Celery worker fetches OCR text + marking criteria → LaBSE scores each criterion → posts to callback
+4. Backend saves `AiScore` rows, sets `evaluationStatus → COMPLETED`
+
+**New DB models:** `AiScore` (per criterion: studentText, referenceText, similarityScore, awardedMarks, maxMarks, rationale, modelUsed, processingTimeMs) + `EvaluationStatus` enum on `AnswerSheet`
+
+**Tests:** 14 new integration tests (evaluation: 14) · **126/126 total backend tests pass**
+
+### AI Service (Phase 6)
+
+**New files:**
+- `app/api/evaluation_router.py` — `POST /api/evaluation/process`, `GET /api/evaluation/status/{id}`
+- `app/workers/evaluation_tasks.py` — Celery task: fetch OCR + criteria → LaBSE score → callback; 3-attempt retry
+- `app/services/nlp_engine.py` — LaBSE + MiniLM wrapper; `score_criterion`, `score_question`
+
+**Tests:** 74/74 AI service tests pass, 16 skipped (cv2/Poppler not installed in dev)
+
+**Multilingual test coverage:**
+
+| Language | Correct answer | Partial answer | Incorrect | Blank |
+|----------|---------------|----------------|-----------|-------|
+| English | ✓ | ✓ | ✓ | ✓ |
+| Tamil | ✓ | ✓ | ✓ | ✓ |
+| Sinhala | ✓ | ✓ | ✓ | ✓ |
+
+All tested with mocked LaBSE (no model download required in CI). Integration testing against real LaBSE requires running the AI service with `sentence-transformers` installed.
+
+### Frontend (Phase 6)
+
+- `frontend/src/lib/evaluationApi.ts` — typed client with `getEvaluation`, `triggerEvaluation`, color helpers
+- `frontend/src/app/teacher/answer-sheets/[id]/evaluation/page.tsx` — full evaluation detail page:
+  - Per-question score cards with expandable criteria
+  - Per-criterion: student OCR text, marking criterion text, similarity score badge, awarded/max marks, AI rationale, model used, processing time
+  - Status-driven UI: NOT_STARTED → start button, QUEUED/PROCESSING → spinner + auto-poll, COMPLETED → scores, FAILED → retry
+  - Mandatory prominent AI disclaimer: *"AI-generated marks are suggestions only. A teacher must review and approve all marks before they become official."*
+  - Re-evaluate button for teachers/admins
+- OCR detail page updated: "View AI Evaluation Results →" link when OCR is PROCESSED
+
+### New environment variables (Phase 6)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HF_HOME` | `/app/.cache/huggingface` | HuggingFace model cache (set in Docker; mount as named volume) |
+
+### Infrastructure updates
+
+- `docker-compose.yml`: `hf_cache` named volume for persistent LaBSE model storage
+- `Dockerfile`: `sentence-transformers==2.7.0` install step added
+- `requirements.txt`: `sentence-transformers==2.7.0` with full capability documentation
+- `next.config.ts` → `next.config.mjs` (Next.js 14.2.3 compatibility fix)
 
 ---
 

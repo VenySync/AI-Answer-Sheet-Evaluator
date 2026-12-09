@@ -27,3 +27,5 @@ celery_app.conf.update(
 
 # Phase 5: register OCR tasks
 celery_app.autodiscover_tasks(["app.workers.ocr_tasks"])
+# Phase 6: register evaluation tasks
+celery_app.autodiscover_tasks(["app.workers.evaluation_tasks"])

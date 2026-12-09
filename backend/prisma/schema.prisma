@@ -143,6 +143,7 @@ model Question {
   exam          Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
   subQuestions  SubQuestion[]
   markingScheme MarkingScheme?
+  aiScores      AiScore[]
 
   @@unique([examId, questionNumber])
   @@index([examId])
@@ -199,6 +200,7 @@ model MarkingCriterion {
   updatedAt DateTime @updatedAt
 
   markingScheme MarkingScheme @relation(fields: [markingSchemeId], references: [id], onDelete: Cascade)
+  aiScores      AiScore[]
 
   @@index([markingSchemeId])
   @@index([markingSchemeId, order])
@@ -223,8 +225,9 @@ model AnswerSheet {
   mimeType         String       @db.VarChar(100)
   fileSizeBytes    BigInt
   pageCount        Int?
-  uploadStatus     UploadStatus @default(PENDING)
-  notes            String?      @db.Text                   // admin/teacher notes
+  uploadStatus     UploadStatus     @default(PENDING)
+  evaluationStatus EvaluationStatus @default(NOT_STARTED)
+  notes            String?          @db.Text                   // admin/teacher notes
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -232,6 +235,7 @@ model AnswerSheet {
   student User        @relation("StudentAnswerSheets", fields: [studentId], references: [id], onDelete: Cascade)
   exam    Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
   pages   AnswerSheetPage[]
+  aiScores AiScore[]
 
   @@unique([studentId, examId])   // one submission per student per exam
   @@index([studentId])
@@ -287,7 +291,44 @@ model OcrResult {
   @@map("ocr_results")
 }
 
+// ─── Phase 6: NLP Evaluation ─────────────────────────────────────────────────
+
+enum EvaluationStatus {
+  NOT_STARTED  // OCR not yet complete
+  QUEUED       // evaluation job submitted to Celery
+  PROCESSING   // LaBSE scoring in progress
+  COMPLETED    // scores saved; awaiting teacher review (Phase 7)
+  FAILED       // evaluation pipeline error
+}
+
+model AiScore {
+  id               String  @id @default(uuid())
+  answerSheetId    String
+  questionId       String
+  criterionId      String?                            // null = overall question score
+  studentText      String  @db.Text                  // OCR text used for scoring — UNVERIFIED
+  referenceText    String  @db.Text                  // criterion text from marking scheme
+  similarityScore  Float                             // 0.0 – 1.0 cosine similarity
+  awardedMarks     Decimal @db.Decimal(8, 2)         // similarityScore × maxMarks (capped)
+  maxMarks         Decimal @db.Decimal(8, 2)
+  rationale        String? @db.Text                  // brief explanation of score
+  modelUsed        String  @db.VarChar(100)          // e.g. "LaBSE", "paraphrase-MiniLM-L6-v2"
+  processingTimeMs Int
+  metadata         Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answerSheet AnswerSheet      @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  question    Question         @relation(fields: [questionId],    references: [id], onDelete: Cascade)
+  criterion   MarkingCriterion? @relation(fields: [criterionId],  references: [id], onDelete: SetNull)
+
+  @@index([answerSheetId])
+  @@index([questionId])
+  @@index([criterionId])
+  @@map("ai_scores")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 6: AiScore
 // Phase 7: TeacherReview, PublishedResult
 // Phase 9: ResearchExperiment, ModelRunLog

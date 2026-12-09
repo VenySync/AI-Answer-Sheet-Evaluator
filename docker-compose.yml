@@ -92,13 +92,15 @@ services:
     volumes:
       # Same shared volume as backend — AI service reads uploaded files
       - upload_data:/app/uploads
+      # Persistent HuggingFace model cache (LaBSE ~471 MB, downloaded once)
+      - hf_cache:/app/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
 
-  # ── Celery Worker (OCR processing) ────────────────────────────────────────
+  # ── Celery Worker (OCR + NLP evaluation processing) ──────────────────────
   celery-worker:
     build:
       context: ./ai-service
@@ -120,6 +122,8 @@ services:
     volumes:
       # Same shared volume — worker reads uploaded files
       - upload_data:/app/uploads
+      # Persistent HuggingFace model cache (LaBSE ~471 MB, downloaded once)
+      - hf_cache:/app/.cache/huggingface
     depends_on:
       redis:
         condition: service_healthy
@@ -131,3 +135,5 @@ volumes:
   redis_data:
   # Shared upload volume: backend writes, ai-service and celery-worker read
   upload_data:
+  # HuggingFace model cache: LaBSE (~471 MB) downloaded on first evaluation run
+  hf_cache:

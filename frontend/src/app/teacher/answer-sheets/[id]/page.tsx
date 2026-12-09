@@ -143,6 +143,18 @@ export default function TeacherAnswerSheetDetailPage() {
           </span>
         </div>
 
+        {/* Phase 6: link to AI evaluation */}
+        {detail.uploadStatus === "PROCESSED" && (
+          <div className="mt-3 pt-3 border-t border-gray-100">
+            <Link
+              href={`/teacher/answer-sheets/${sheetId}/evaluation`}
+              className="inline-flex items-center gap-1.5 text-sm text-primary-600 hover:underline font-medium"
+            >
+              🤖 View AI Evaluation Results →
+            </Link>
+          </div>
+        )}
+
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
           <div>
             <dt className="text-gray-500">Pages</dt>
