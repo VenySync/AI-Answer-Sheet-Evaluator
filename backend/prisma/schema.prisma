@@ -49,6 +49,8 @@ model User {
   // Relations
   exams          Exam[]
   answerSheets   AnswerSheet[]  @relation("StudentAnswerSheets")
+  teacherReviews TeacherReview[]        @relation("TeacherReviews")
+  reviewActions  TeacherReviewAction[]  @relation("ReviewActions")
   // submissions    Submission[]       (Phase 4)
   // teacherReviews TeacherReview[]    (Phase 7)
 
@@ -144,6 +146,7 @@ model Question {
   subQuestions  SubQuestion[]
   markingScheme MarkingScheme?
   aiScores      AiScore[]
+  reviewedMarks ReviewedCriterionMark[]
 
   @@unique([examId, questionNumber])
   @@index([examId])
@@ -201,6 +204,7 @@ model MarkingCriterion {
 
   markingScheme MarkingScheme @relation(fields: [markingSchemeId], references: [id], onDelete: Cascade)
   aiScores      AiScore[]
+  reviewedMarks ReviewedCriterionMark[]
 
   @@index([markingSchemeId])
   @@index([markingSchemeId, order])
@@ -236,6 +240,7 @@ model AnswerSheet {
   exam    Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
   pages   AnswerSheetPage[]
   aiScores AiScore[]
+  teacherReview TeacherReview?
 
   @@unique([studentId, examId])   // one submission per student per exam
   @@index([studentId])
@@ -322,6 +327,7 @@ model AiScore {
   answerSheet AnswerSheet      @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
   question    Question         @relation(fields: [questionId],    references: [id], onDelete: Cascade)
   criterion   MarkingCriterion? @relation(fields: [criterionId],  references: [id], onDelete: SetNull)
+  reviewedMarks ReviewedCriterionMark[]
 
   @@index([answerSheetId])
   @@index([questionId])
@@ -329,6 +335,95 @@ model AiScore {
   @@map("ai_scores")
 }
 
+// ─── Phase 7: Teacher Review & Approval Workflow ─────────────────────────────
+
+enum TeacherReviewStatus {
+  PENDING_REVIEW   // created after evaluation completes; awaiting teacher
+  APPROVED         // teacher reviewed and approved marks
+  REJECTED         // teacher rejected; not publishable
+  NEEDS_REVISION   // sent back for OCR/evaluation re-run
+}
+
+enum ReviewActionType {
+  CREATED        // review record created
+  APPROVED       // teacher approved
+  REJECTED       // teacher rejected
+  NEEDS_REVISION // teacher requested revision
+  MARK_EDITED    // teacher changed a criterion mark
+  COMMENT_ADDED  // teacher added a comment
+  REOPENED       // admin reopened a closed review
+}
+
+/// One review per answer sheet. Original AI scores are never modified.
+/// Teacher edits are stored in ReviewedCriterionMark only.
+model TeacherReview {
+  id                 String               @id @default(uuid())
+  answerSheetId      String               @unique
+  reviewedById       String?                               // NULL = not yet claimed
+  status             TeacherReviewStatus  @default(PENDING_REVIEW)
+  totalAiMarks       Decimal              @db.Decimal(8, 2) // AI total at review creation time
+  totalApprovedMarks Decimal?             @db.Decimal(8, 2) // set when APPROVED
+  teacherComment     String?              @db.Text
+  rejectionReason    String?              @db.Text
+  reviewedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answerSheet  AnswerSheet              @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  reviewedBy   User?                    @relation("TeacherReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+  criterionMarks ReviewedCriterionMark[]
+  actions        TeacherReviewAction[]
+
+  @@index([status])
+  @@index([reviewedById])
+  @@map("teacher_reviews")
+}
+
+/// Teacher's per-criterion mark override.
+/// aiAwardedMarks is a snapshot of the AI suggestion and never changes.
+model ReviewedCriterionMark {
+  id             String   @id @default(uuid())
+  reviewId       String
+  aiScoreId      String?                            // FK to original AiScore — preserved, never edited
+  questionId     String
+  criterionId    String?
+  aiAwardedMarks Decimal  @db.Decimal(8, 2)         // AI suggestion (snapshot)
+  approvedMarks  Decimal  @db.Decimal(8, 2)         // teacher's final decision
+  maxMarks       Decimal  @db.Decimal(8, 2)
+  teacherNote    String?  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  review    TeacherReview     @relation(fields: [reviewId],    references: [id], onDelete: Cascade)
+  aiScore   AiScore?          @relation(fields: [aiScoreId],   references: [id], onDelete: SetNull)
+  question  Question          @relation(fields: [questionId],  references: [id], onDelete: Cascade)
+  criterion MarkingCriterion? @relation(fields: [criterionId], references: [id], onDelete: SetNull)
+
+  @@index([reviewId])
+  @@index([aiScoreId])
+  @@map("reviewed_criterion_marks")
+}
+
+/// Immutable audit log — one row per action on a review.
+model TeacherReviewAction {
+  id         String           @id @default(uuid())
+  reviewId   String
+  actorId    String
+  actionType ReviewActionType
+  note       String?          @db.Text
+  snapshot   Json?                               // state snapshot at time of action
+
+  createdAt DateTime @default(now())
+
+  review TeacherReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  actor  User          @relation("ReviewActions",    fields: [actorId],  references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@index([actorId])
+  @@map("teacher_review_actions")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 7: TeacherReview, PublishedResult
 // Phase 9: ResearchExperiment, ModelRunLog
