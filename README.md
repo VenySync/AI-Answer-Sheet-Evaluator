@@ -14,11 +14,54 @@
 | 4 | Answer Sheet Upload Pipeline | ✅ Complete |
 | 5 | OCR Pipeline (PaddleOCR + TrOCR) | ✅ Complete |
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ✅ Complete |
-| 7 | Teacher Review & Approval Workflow | ⏳ Pending |
+| 7 | Teacher Review & Approval Workflow | ✅ Complete |
 | 8 | Student Results & Feedback | ⏳ Pending |
 | 9 | Research Dashboard & Metrics | ⏳ Pending |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 7 — What Was Completed
+
+### Teacher Review & Approval Workflow
+
+**New DB models:** `TeacherReview`, `ReviewedCriterionMark`, `TeacherReviewAction`
+
+**Status flow:** `PENDING_REVIEW → APPROVED / REJECTED / NEEDS_REVISION`
+
+**Backend routes:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/reviews` | TEACHER/ADMIN | Create review from completed evaluation (idempotent) |
+| GET | `/api/reviews` | TEACHER/ADMIN | List reviews (filterable by status/examId, paginated) |
+| GET | `/api/reviews/:id` | TEACHER/ADMIN | Full review detail with criteria, OCR pages, audit log |
+| PATCH | `/api/reviews/:id/approve` | TEACHER/ADMIN | Approve with optional criterion mark overrides |
+| PATCH | `/api/reviews/:id/reject` | TEACHER/ADMIN | Reject with mandatory reason |
+| PATCH | `/api/reviews/:id/request-revision` | TEACHER/ADMIN | Mark NEEDS_REVISION |
+| PATCH | `/api/reviews/:id/marks/:markId` | TEACHER/ADMIN | Edit one criterion mark (validated ≥0, ≤max) |
+| POST | `/api/reviews/:id/comment` | TEACHER/ADMIN | Add comment without changing status |
+| POST | `/api/reviews/:id/reopen` | ADMIN only | Reopen approved/rejected review |
+| GET | `/api/answer-sheets/:id/review` | TEACHER/ADMIN | Get review by answer sheet ID |
+
+**Key invariants enforced:**
+- Original AI scores never modified — teacher edits stored in `ReviewedCriterionMark` only
+- Approved marks ≥ 0 and ≤ criterion max marks (validated server-side)
+- One review per answer sheet (unique constraint)
+- Duplicate approval returns 409
+- Approved reviews can only be reopened by ADMIN
+- Rejected reviews cannot be published (enforced by status)
+- Full immutable audit trail in `TeacherReviewAction`
+
+**Tests:** 30 new integration tests · **156/156 total backend tests pass**
+
+**Frontend pages:**
+- `/teacher/reviews` — review dashboard: summary cards (pending/approved/rejected/revision), filterable paginated table, status badges
+- `/teacher/reviews/[id]` — full review page: student info, exam details, OCR text preview, per-criterion mark editing with inline validation, approve/reject/revision/comment/reopen modals, audit timeline
+- `/teacher/answer-sheets/[id]/review` — smart redirect that creates or opens the review for a given sheet
+- Teacher dashboard updated: "Review AI Marks" card now live
+- Evaluation page updated: "Start Teacher Review →" link on COMPLETED evaluations
 
 ---
 

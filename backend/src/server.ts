@@ -16,6 +16,7 @@ import { answerSheetsRouter } from "./modules/answer-sheets/answer-sheets.routes
 import { ocrRouter } from "./modules/ocr/ocr.routes";
 import { internalRouter } from "./modules/internal/internal.routes";
 import { evaluationRouter } from "./modules/evaluation/evaluation.routes";
+import { reviewsRouter, sheetReviewRouter } from "./modules/reviews/reviews.routes";
 import { prisma } from "./config/database";
 import { ensureUploadDir } from "./utils/storageService";
 
@@ -31,7 +32,7 @@ app.use(
 app.use(
   cors({
     origin: config.cors.origins,
-    credentials: true, // Required for cookies
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
@@ -66,15 +67,17 @@ app.use("/api/questions/:questionId/marking-scheme", markingSchemesRouter);
 
 // Phase 4
 app.use("/api/answer-sheets", answerSheetsRouter);
+
 // Phase 5
 app.use("/api/answer-sheets/:id/ocr", ocrRouter);
 app.use("/api/internal", internalRouter);
+
 // Phase 6
 app.use("/api/answer-sheets/:id/evaluation", evaluationRouter);
 
-// Future phase routes:
-// Phase 4: app.use("/api/submissions", submissionsRouter);
-// Phase 7: app.use("/api/teacher/reviews", teacherReviewsRouter);
+// Phase 7
+app.use("/api/reviews", reviewsRouter);
+app.use("/api/answer-sheets/:sheetId/review", sheetReviewRouter);
 
 // ─── 404 and error handling ───────────────────────────────────────────────────
 app.use(notFoundHandler);
@@ -98,10 +101,8 @@ async function bootstrap() {
   }
 }
 
-// require.main === module is true only when Node executes this file directly.
-// When Jest imports it, require.main points to Jest's runner — not this file.
 if (require.main === module) {
   bootstrap();
 }
 
-export { app }; // exported for tests
+export { app };

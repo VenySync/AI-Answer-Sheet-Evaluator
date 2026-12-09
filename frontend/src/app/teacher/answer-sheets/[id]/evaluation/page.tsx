@@ -25,6 +25,7 @@ const navItems = [
   { label: "Dashboard",   href: "/teacher/dashboard" },
   { label: "Exams",       href: "/teacher/exams" },
   { label: "Submissions", href: "/teacher/answer-sheets" },
+  { label: "Reviews",     href: "/teacher/reviews" },
   { label: "Profile",     href: "/teacher/profile" },
 ];
 
@@ -189,14 +190,15 @@ export default function TeacherEvaluationPage() {
           </div>
         </div>
 
-        {/* Overall score summary */}
+        {/* Overall score summary + Phase 7 Review link */}
         {detail.evaluationStatus === "COMPLETED" && (
-          <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-4 text-center">
-            <div>
-              <p className="text-2xl font-bold text-gray-900">
-                {detail.overallAwardedMarks.toFixed(1)}
-                <span className="text-sm font-normal text-gray-400">
-                  /{Number(detail.overallMaxMarks).toFixed(0)}
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <div className="grid grid-cols-3 gap-4 text-center mb-3">
+              <div>
+                <p className="text-2xl font-bold text-gray-900">
+                  {detail.overallAwardedMarks.toFixed(1)}
+                  <span className="text-sm font-normal text-gray-400">
+                    /{Number(detail.overallMaxMarks).toFixed(0)}
                 </span>
               </p>
               <p className="text-xs text-gray-500 mt-0.5">Suggested marks</p>
@@ -212,6 +214,16 @@ export default function TeacherEvaluationPage() {
               <p className="text-xs text-gray-500 mt-0.5">
                 Question{detail.questions.length !== 1 ? "s" : ""} scored
               </p>
+            </div>
+          </div>
+            {/* Phase 7: Start Teacher Review */}
+            <div className="text-center pt-1">
+              <Link
+                href={`/teacher/answer-sheets/${sheetId}/review`}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline"
+              >
+                ✅ Start Teacher Review →
+              </Link>
             </div>
           </div>
         )}
