@@ -1,16 +1,16 @@
 """
-AI Service – FastAPI Application
-Phase 2: Health check and scaffold only.
-OCR/NLP functionality will be added from Phase 5 onwards.
+AI Service — FastAPI Application
+Phase 5: OCR Pipeline
 """
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.ocr_router import router as ocr_router
+
 app = FastAPI(
-    title="AI Answer Sheet Evaluator – AI Service",
+    title="AI Answer Sheet Evaluator — AI Service",
     description="Multilingual handwriting OCR and semantic evaluation engine.",
-    version="0.1.0",
+    version="0.5.0",
 )
 
 app.add_middleware(
@@ -27,14 +27,13 @@ def health_check():
     return {
         "status": "ok",
         "service": "ai-service",
-        "phase": "2 – scaffold only",
-        "ocr": "not yet initialised",
+        "phase": "5 — OCR pipeline",
+        "ocr": "PaddleOCR (English) + Tesseract (Tamil/Sinhala) + TrOCR fallback",
     }
 
 
-# Phase 5+: OCR routes
-# from app.api import ocr_router
-# app.include_router(ocr_router, prefix="/api/ocr")
+# Phase 5: OCR routes
+app.include_router(ocr_router)
 
 # Phase 6+: Evaluation routes
 # from app.api import eval_router

@@ -13,6 +13,8 @@ import { examsRouter } from "./modules/exams/exams.routes";
 import { questionsRouter } from "./modules/questions/questions.routes";
 import { markingSchemesRouter } from "./modules/marking-schemes/marking-schemes.routes";
 import { answerSheetsRouter } from "./modules/answer-sheets/answer-sheets.routes";
+import { ocrRouter } from "./modules/ocr/ocr.routes";
+import { internalRouter } from "./modules/internal/internal.routes";
 import { prisma } from "./config/database";
 import { ensureUploadDir } from "./utils/storageService";
 
@@ -63,6 +65,9 @@ app.use("/api/questions/:questionId/marking-scheme", markingSchemesRouter);
 
 // Phase 4
 app.use("/api/answer-sheets", answerSheetsRouter);
+// Phase 5
+app.use("/api/answer-sheets/:id/ocr", ocrRouter);
+app.use("/api/internal", internalRouter);
 
 // Future phase routes:
 // Phase 4: app.use("/api/submissions", submissionsRouter);
