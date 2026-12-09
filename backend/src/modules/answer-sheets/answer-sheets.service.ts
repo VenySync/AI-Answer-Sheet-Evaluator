@@ -1,8 +1,8 @@
 /**
- * Answer Sheet Service — Phase 4
+ * Answer Sheet Service — Phase 4 + 5
  *
  * Handles upload validation, storage, DB persistence,
- * and retrieval of answer sheets.
+ * retrieval of answer sheets, and OCR job dispatch.
  */
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
@@ -13,6 +13,7 @@ const pdfParse = require("pdf-parse") as (buffer: Buffer) => Promise<{ numpages:
 import { prisma } from "../../config/database";
 import { config } from "../../config";
 import { saveFile, deleteFile } from "../../utils/storageService";
+import { dispatchOcrJob } from "../../utils/aiServiceClient";
 import { Role } from "@prisma/client";
 import { ALLOWED_MIME_TYPES, ALLOWED_EXTENSIONS, ListAnswerSheetsQuery } from "./answer-sheets.validators";
 
@@ -196,7 +197,35 @@ export async function uploadAnswerSheet(
       select: SHEET_SELECT,
     });
 
-    return { ...sheet, fileSizeBytes: sheet.fileSizeBytes.toString() };
+    const result = { ...sheet, fileSizeBytes: sheet.fileSizeBytes.toString() };
+
+    // Phase 5: Dispatch OCR job asynchronously (fire-and-forget).
+    // Update status to PROCESSING then enqueue — upload response is already sent.
+    setImmediate(async () => {
+      try {
+        await prisma.answerSheet.update({
+          where: { id: result.id },
+          data: { uploadStatus: "PROCESSING" },
+        });
+        const backendUrl = config.frontendUrl.replace(
+          /:\d+$/,
+          `:${config.port}`
+        );
+        await dispatchOcrJob({
+          answerSheetId: result.id,
+          storageKey,
+          mimeType: detectedMime,
+          pageCount,
+          language: exam.language,
+          callbackUrl: `http://localhost:${config.port}/api/internal/ocr-callback`,
+          internalSecret: config.internalApiSecret,
+        });
+      } catch {
+        // dispatchOcrJob already logs errors; this guard is for the status update
+      }
+    });
+
+    return result;
   } catch (err) {
     // Roll back file if DB insert fails
     await deleteFile(storageKey).catch(() => null);

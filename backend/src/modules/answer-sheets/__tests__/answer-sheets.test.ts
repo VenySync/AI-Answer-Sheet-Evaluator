@@ -1,7 +1,9 @@
 /**
- * Answer Sheet Upload API — Integration Tests (Phase 4)
+ * Answer Sheet Upload API — Integration Tests (Phase 4 + 5)
  *
  * Uses real DB and real file system (temp uploads in test mode).
+ * OCR dispatch (aiServiceClient) is mocked so tests don't need
+ * the AI service running and status stays PENDING after upload.
  * Run:  npm test
  */
 import request from "supertest";
@@ -9,6 +11,11 @@ import path from "path";
 import fs from "fs";
 import { app } from "../../../server";
 import { prisma } from "../../../config/database";
+
+// Mock the AI service client so OCR dispatch is a no-op in tests
+jest.mock("../../../utils/aiServiceClient", () => ({
+  dispatchOcrJob: jest.fn().mockResolvedValue(undefined),
+}));
 
 const BASE_AUTH = "/api/auth";
 const BASE_ADMIN = "/api/admin";
@@ -226,7 +233,8 @@ describe("Answer Sheet Upload API", () => {
       .get(`${BASE}/${sheetId}/status`)
       .set("Authorization", `Bearer ${studentToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.uploadStatus).toBe("PENDING");
+    // Phase 5: status may be PENDING or PROCESSING depending on setImmediate timing
+    expect(["PENDING", "PROCESSING"]).toContain(res.body.data.uploadStatus);
   });
 
   // ── File validation ────────────────────────────────────────────────────────
@@ -287,6 +295,12 @@ describe("Answer Sheet Upload API", () => {
   });
 
   it("student can delete their own PENDING sheet", async () => {
+    // Reset status to PENDING so the delete can proceed (Phase 5 sets it to PROCESSING)
+    await prisma.answerSheet.update({
+      where: { id: sheetId },
+      data: { uploadStatus: "PENDING" },
+    });
+
     const res = await request(app)
       .delete(`${BASE}/${sheetId}`)
       .set("Authorization", `Bearer ${studentToken}`);

@@ -5,29 +5,56 @@ python-multipart==0.0.9
 pydantic==2.7.0
 pydantic-settings==2.2.1
 
-# ─── Task Queue ──────────────────────────────────────────────────────────────
+# ─── Task Queue ───────────────────────────────────────────────────────────────
 celery==5.3.6
 redis==5.0.4
 
-# ─── Database ────────────────────────────────────────────────────────────────
+# ─── Database ─────────────────────────────────────────────────────────────────
 psycopg2-binary==2.9.9
 sqlalchemy==2.0.29
 
-# ─── Utilities ───────────────────────────────────────────────────────────────
-python-dotenv==1.0.1
+# ─── HTTP client (for OCR callbacks) ─────────────────────────────────────────
 httpx==0.27.0
 
+# ─── Utilities ────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
+
+# ─── Image processing ─────────────────────────────────────────────────────────
+# CPU-only OpenCV (no GUI, no CUDA dependency)
+opencv-python-headless==4.9.0.80
+Pillow==10.3.0
+numpy==1.26.4
+
+# ─── PDF → Image conversion ───────────────────────────────────────────────────
+# Requires 'poppler-utils' system package (see Dockerfile)
+pdf2image==1.17.0
+
 # ─────────────────────────────────────────────────────────────────────────────
-# Phase 5+ AI/ML dependencies (install when needed – heavy downloads)
+# Phase 5 OCR engines
+# Install ALL three for full language support.
+# Each engine is imported lazily — the service starts without them but
+# individual tasks will fail if the required engine is missing.
 # ─────────────────────────────────────────────────────────────────────────────
-# torch==2.3.0          # CPU build: torch==2.3.0+cpu
-# transformers==4.40.0
-# paddlepaddle==2.6.1    # CPU: paddlepaddle==2.6.1
-# paddleocr==2.7.3
-# opencv-python-headless==4.9.0.80
-# Pillow==10.3.0
-# sentence-transformers==2.7.0  # LaBSE
-# scikit-learn==1.4.2
-# numpy==1.26.4
-# pandas==2.2.2
-# matplotlib==3.8.4
+
+# PaddleOCR — English handwriting (PP-OCRv4), CPU-compatible
+# NOTE: paddlepaddle must be installed BEFORE paddleocr
+# CPU build (no CUDA):
+paddlepaddle==2.6.1
+paddleocr==2.7.3
+
+# Tesseract — Tamil ('tam') and Sinhala ('sin') OCR
+# Requires 'tesseract-ocr', 'tesseract-ocr-tam', 'tesseract-ocr-sin' system packages
+# (see Dockerfile)
+pytesseract==0.3.10
+
+# TrOCR — English handwriting fallback (microsoft/trocr-base-handwritten)
+# CPU-compatible; model download ~350 MB on first run
+# torch CPU build to avoid CUDA dependency:
+# --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.3.0
+transformers==4.40.0
+
+# ─── Testing ──────────────────────────────────────────────────────────────────
+pytest==8.2.0
+pytest-asyncio==0.23.6
+httpx==0.27.0

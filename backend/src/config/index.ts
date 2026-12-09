@@ -52,6 +52,7 @@ export const config = {
 
   frontendUrl: optional("FRONTEND_URL", "http://localhost:3000"),
   aiServiceUrl: optional("AI_SERVICE_URL", "http://localhost:8000"),
+  internalApiSecret: optional("INTERNAL_API_SECRET", "change-this-internal-secret"),
 
   upload: {
     dir: optional("UPLOAD_DIR", "./uploads"),

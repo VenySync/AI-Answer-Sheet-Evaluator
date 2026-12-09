@@ -12,13 +12,77 @@
 | 2 | Authentication, User Management, RBAC | ✅ Complete |
 | 3 | Exam & Question Management | ✅ Complete |
 | 4 | Answer Sheet Upload Pipeline | ✅ Complete |
-| 5 | OCR Pipeline (PaddleOCR + TrOCR) | ⏳ Pending |
+| 5 | OCR Pipeline (PaddleOCR + TrOCR) | ✅ Complete |
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ⏳ Pending |
 | 7 | Teacher Review & Approval Workflow | ⏳ Pending |
 | 8 | Student Results & Feedback | ⏳ Pending |
 | 9 | Research Dashboard & Metrics | ⏳ Pending |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 5 — What Was Completed
+
+### OCR Language Support Matrix
+
+| Engine | English HW | Tamil HW | Sinhala HW | Notes |
+|--------|-----------|----------|------------|-------|
+| PaddleOCR (PP-OCRv4) | ✓ | ✗ | ✗ | Supports 80+ languages, NOT Tamil/Sinhala |
+| TrOCR (trocr-base-handwritten) | ✓ fallback | ✗ | ✗ | English only, trained on IAM/CVL |
+| Tesseract 5 | ✓ | △ limited | △ limited | tam/sin tessdata, printed+semi-hw only |
+
+**Strategy:** English → PaddleOCR (fallback TrOCR if confidence < 0.5) · Tamil/Sinhala → Tesseract 5
+
+**Documented limitation:** No production-ready open-source model exists for handwritten Tamil or Sinhala OCR. Tesseract accuracy is 40–60% for semi-handwritten text. Custom-trained models are recommended for Phase 9.
+
+**All OCR output is unverified AI-generated text.** Teacher verification is mandatory before use in evaluation (enforced at API and frontend).
+
+### Backend (Phase 5)
+
+**New routes:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/answer-sheets/:id/ocr` | JWT | OCR results per page (students: own only) |
+| POST | `/api/internal/ocr-callback` | x-internal-secret | AI service posts OCR results |
+| POST | `/api/internal/register-pages` | x-internal-secret | AI service registers page records |
+
+**Flow:**
+1. Student uploads → answer sheet saved → `setImmediate` triggers OCR dispatch
+2. Backend sets status → `PROCESSING`, sends job to AI service (`POST /api/ocr/process`)
+3. Celery worker processes pages → preprocesses → OCR → posts results to `/api/internal/ocr-callback`
+4. Backend saves `OcrResult` rows, sets status → `PROCESSED`
+
+**New DB models:** `OcrResult` (per page: rawText, confidence, ocrEngine, languageDetected, processingTimeMs, metadata)
+
+**Tests:** 19 new integration tests (internal: 10, ocr: 9) · 112/112 total backend tests pass
+
+### AI Service (Phase 5)
+
+**New files:**
+- `app/api/ocr_router.py` — `POST /api/ocr/process` (enqueue), `GET /api/ocr/status/{task_id}`
+- `app/workers/ocr_tasks.py` — Celery task: load → split pages → preprocess → OCR → callback
+- `app/services/ocr_engine.py` — PaddleOCR + TrOCR + Tesseract wrapper with language routing
+- `app/services/image_preprocessor.py` — deskew + adaptive threshold (OpenCV, lazy import)
+- `app/services/pdf_splitter.py` — pdf2image PDF→PNG page splitter
+
+**Tests:** 41 passed, 16 skipped (preprocessing skipped when cv2 not installed; integration skipped without Poppler)
+
+**Retry policy:** 3 attempts, exponential backoff (30s → 60s → 120s). Permanent failure triggers `FAILED` callback.
+
+### Frontend (Phase 5)
+
+- `frontend/src/lib/ocrApi.ts` — `getOcrResults()`, engine label helpers, confidence colouring
+- `frontend/src/app/teacher/answer-sheets/[id]/page.tsx` — per-page OCR results with confidence badges, engine labels, language tags, AI disclaimer banner, live status polling (auto-refresh while PROCESSING)
+
+### New environment variables (Phase 5)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `INTERNAL_API_SECRET` | *(required)* | Shared secret for AI service ↔ backend callbacks |
+| `AI_SERVICE_UPLOAD_DIR` | `./uploads` | Upload directory path as seen by the AI service |
+| `PDF_RASTER_DPI` | `200` | PDF rasterisation DPI (200 = fast, 300 = higher quality) |
 
 ---
 

@@ -48,8 +48,12 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://postgres:password@postgres:5432/answer_evaluator_db
       REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
     env_file:
       - .env
+    volumes:
+      # Shared upload directory: backend writes files, AI service reads them
+      - upload_data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,12 +86,48 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:password@postgres:5432/answer_evaluator_db
       REDIS_URL: redis://redis:6379
+      BACKEND_URL: http://backend:4000
+    env_file:
+      - .env
+    volumes:
+      # Same shared volume as backend — AI service reads uploaded files
+      - upload_data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
 
+  # ── Celery Worker (OCR processing) ────────────────────────────────────────
+  celery-worker:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: evaluator_celery
+    restart: unless-stopped
+    # Override CMD to run Celery worker instead of FastAPI
+    command: >
+      celery -A app.workers.celery_app worker
+      --loglevel=info
+      --concurrency=2
+      --queues=celery
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/answer_evaluator_db
+      REDIS_URL: redis://redis:6379
+      BACKEND_URL: http://backend:4000
+    env_file:
+      - .env
+    volumes:
+      # Same shared volume — worker reads uploaded files
+      - upload_data:/app/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:
+  # Shared upload volume: backend writes, ai-service and celery-worker read
+  upload_data:

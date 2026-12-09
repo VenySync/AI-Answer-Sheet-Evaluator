@@ -250,14 +250,44 @@ model AnswerSheetPage {
   updatedAt DateTime @updatedAt
 
   answerSheet AnswerSheet @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  ocrResults  OcrResult[]
 
   @@unique([answerSheetId, pageNumber])
   @@index([answerSheetId])
   @@map("answer_sheet_pages")
 }
 
+// ─── Phase 5: OCR Pipeline ───────────────────────────────────────────────────
+
+enum OcrEngine {
+  PADDLEOCR   // primary: English handwriting (PP-OCRv4)
+  TESSERACT   // Tamil and Sinhala (printed / semi-handwritten)
+  TROCR       // fallback: English handwriting (microsoft/trocr-base-handwritten)
+  CUSTOM      // reserved for future research-trained models
+}
+
+model OcrResult {
+  id               String    @id @default(uuid())
+  answerSheetPageId String
+  rawText          String    @db.Text               // extracted text — UNVERIFIED AI output
+  confidence       Float                            // 0.0 – 1.0 average token confidence
+  ocrEngine        OcrEngine
+  languageDetected String?   @db.VarChar(50)        // ISO 639-1 code, e.g. "en", "ta", "si"
+  processingTimeMs Int                              // wall-clock ms for this page
+  metadata         Json?                            // engine-specific extras (word boxes, etc.)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  page AnswerSheetPage @relation(fields: [answerSheetPageId], references: [id], onDelete: Cascade)
+
+  @@index([answerSheetPageId])
+  @@index([ocrEngine])
+  @@index([languageDetected])
+  @@map("ocr_results")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 5: OcrResult
 // Phase 6: AiScore
 // Phase 7: TeacherReview, PublishedResult
 // Phase 9: ResearchExperiment, ModelRunLog
