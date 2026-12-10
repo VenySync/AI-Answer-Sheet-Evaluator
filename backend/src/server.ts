@@ -18,6 +18,7 @@ import { internalRouter } from "./modules/internal/internal.routes";
 import { evaluationRouter } from "./modules/evaluation/evaluation.routes";
 import { reviewsRouter, sheetReviewRouter } from "./modules/reviews/reviews.routes";
 import { resultsRouter, studentResultsRouter } from "./modules/results/results.routes";
+import { researchRouter } from "./modules/research/research.routes";
 import { prisma } from "./config/database";
 import { ensureUploadDir } from "./utils/storageService";
 
@@ -82,6 +83,8 @@ app.use("/api/answer-sheets/:sheetId/review", sheetReviewRouter);
 // Phase 8
 app.use("/api/results", resultsRouter);
 app.use("/api/student/results", studentResultsRouter);
+// Phase 9
+app.use("/api/research", researchRouter);
 
 // ─── 404 and error handling ───────────────────────────────────────────────────
 app.use(notFoundHandler);
