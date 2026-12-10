@@ -23,6 +23,7 @@ export default function TeacherDashboard() {
         { label: "Exams",       href: "/teacher/exams" },
         { label: "Submissions", href: "/teacher/answer-sheets" },
         { label: "Reviews",     href: "/teacher/reviews" },
+        { label: "Results",     href: "/teacher/results" },
         { label: "Profile",     href: "/teacher/profile" },
       ]}
     >
@@ -76,6 +77,20 @@ export default function TeacherDashboard() {
           <Link href="/teacher/reviews"
             className="text-xs text-primary-600 hover:underline font-medium block mt-1">
             Go to Reviews →
+          </Link>
+        </div>
+
+        {/* Phase 8 — now live */}
+        <div className="dashboard-card bg-purple-50 border-purple-200">
+          <div className="text-3xl mb-2">📢</div>
+          <h3 className="font-semibold text-gray-900">Publish Results</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            Publish approved marks so students can view their official results.
+          </p>
+          <p className="text-xs text-green-600 mt-3 font-medium">✓ Available Now</p>
+          <Link href="/teacher/results"
+            className="text-xs text-primary-600 hover:underline font-medium block mt-1">
+            Go to Publication →
           </Link>
         </div>
       </div>

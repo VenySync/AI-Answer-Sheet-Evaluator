@@ -15,10 +15,83 @@
 | 5 | OCR Pipeline (PaddleOCR + TrOCR) | ✅ Complete |
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ✅ Complete |
 | 7 | Teacher Review & Approval Workflow | ✅ Complete |
-| 8 | Student Results & Feedback | ⏳ Pending |
+| 8 | Student Results & Feedback | ✅ Complete |
 | 9 | Research Dashboard & Metrics | ⏳ Pending |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 8 — What Was Completed
+
+### Result Publication Workflow
+
+```
+AI Evaluation (Phase 6)
+→ Teacher Review + Approval (Phase 7)
+→ Teacher/Admin Publication (Phase 8)   ← NEW
+→ Student Result Visibility (Phase 8)   ← NEW
+```
+
+**Invariants:**
+- Only `APPROVED` TeacherReview records can be published — no other status
+- Rejected reviews are permanently blocked from publication
+- Duplicate publication returns 409 Conflict
+- Withdrawn results are immediately hidden from students
+- Published marks are never edited directly — withdrawal + re-publish is the audited path
+- Students can only see `PUBLISHED` records for their own exams
+- Original AI scores and teacher review audit are never modified
+
+### Database (migration `20261212000000_phase8_published_results`)
+
+| Model | Purpose |
+|-------|---------|
+| `PublishedResult` | Official result per answer sheet; snapshots approved marks, percentage, grade, feedback |
+| `PublishedQuestionMark` | Per-question approved mark snapshot; immutable after publication |
+
+New enum: `ResultStatus` (`PUBLISHED`, `WITHDRAWN`)
+
+### Backend (25 new tests → 181/181 total)
+
+**Teacher/Admin endpoints:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/results/pending-publication` | TEACHER/ADMIN | APPROVED reviews awaiting publication |
+| GET | `/api/results` | TEACHER/ADMIN | All published results (paginated) |
+| GET | `/api/results/:id` | TEACHER/ADMIN | Full result detail including student info |
+| POST | `/api/results/:reviewId/publish` | TEACHER/ADMIN | Publish result (optional feedback + grade) |
+| POST | `/api/results/:id/withdraw` | TEACHER/ADMIN | Withdraw with mandatory reason |
+| POST | `/api/results/:id/feedback` | TEACHER/ADMIN | Update student-visible feedback |
+
+**Student endpoints:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/student/results` | STUDENT | List own published results (search + pagination) |
+| GET | `/api/student/results/:id` | STUDENT | Result detail (no internal fields) |
+
+**Grade calculation:** `percentage = (approvedMarks / maxMarks) × 100`, capped at 100. Grade is optional — stored only if provided at publication time. No hardcoded grading scale.
+
+### Frontend (29-page build, 0 TS errors)
+
+| Page | Description |
+|------|-------------|
+| `/student/results` | Paginated list of published results with search, percentage colouring, grade, publication date |
+| `/student/results/[id]` | Full result detail: exam info, question-wise marks table, percentage, grade, teacher feedback. No internal AI/audit data exposed |
+| `/teacher/results` | Two-tab publication management: Pending (approve + publish with feedback/grade) and Published (view + withdraw with reason) |
+
+**Dashboard updates:**
+- Student dashboard: "View Results" card now live → `/student/results`
+- Teacher dashboard: "Publish Results" card added → `/teacher/results`
+
+### Security
+
+- Students are RBAC-restricted to `STUDENT` role on `/api/student/results/*`
+- Ownership check on every student detail request (403 on mismatch)
+- WITHDRAWN results return 404 to students (not visible)
+- No internal fields (publishedBy, reviewId, withdrawReason, audit) exposed to students
+- Teachers and Admins see full detail including student info and audit fields
 
 ---
 
