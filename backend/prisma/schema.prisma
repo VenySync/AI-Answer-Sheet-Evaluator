@@ -51,6 +51,9 @@ model User {
   answerSheets   AnswerSheet[]  @relation("StudentAnswerSheets")
   teacherReviews TeacherReview[]        @relation("TeacherReviews")
   reviewActions  TeacherReviewAction[]  @relation("ReviewActions")
+  studentResults PublishedResult[]      @relation("StudentResults")
+  publishedBy    PublishedResult[]      @relation("PublishedBy")
+  withdrawnBy    PublishedResult[]      @relation("WithdrawnBy")
   // submissions    Submission[]       (Phase 4)
   // teacherReviews TeacherReview[]    (Phase 7)
 
@@ -119,6 +122,7 @@ model Exam {
   createdBy   User     @relation(fields: [createdByUserId], references: [id])
   questions   Question[]
   answerSheets AnswerSheet[]
+  publishedResults PublishedResult[]
 
   @@index([subjectId])
   @@index([createdByUserId])
@@ -147,6 +151,7 @@ model Question {
   markingScheme MarkingScheme?
   aiScores      AiScore[]
   reviewedMarks ReviewedCriterionMark[]
+  publishedMarks PublishedQuestionMark[]
 
   @@unique([examId, questionNumber])
   @@index([examId])
@@ -241,6 +246,7 @@ model AnswerSheet {
   pages   AnswerSheetPage[]
   aiScores AiScore[]
   teacherReview TeacherReview?
+  publishedResult PublishedResult?
 
   @@unique([studentId, examId])   // one submission per student per exam
   @@index([studentId])
@@ -374,6 +380,7 @@ model TeacherReview {
   reviewedBy   User?                    @relation("TeacherReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
   criterionMarks ReviewedCriterionMark[]
   actions        TeacherReviewAction[]
+  publishedResult PublishedResult?
 
   @@index([status])
   @@index([reviewedById])
@@ -423,6 +430,71 @@ model TeacherReviewAction {
   @@index([reviewId])
   @@index([actorId])
   @@map("teacher_review_actions")
+}
+
+// ─── Phase 8: Student Results & Feedback ────────────────────────────────────
+
+enum ResultStatus {
+  PUBLISHED   // visible to student
+  WITHDRAWN   // hidden from student; auditable
+}
+
+/// Official published result — created from an APPROVED TeacherReview.
+/// Immutable after publication except via authorised withdrawal.
+/// Students can only see PUBLISHED records for their own exams.
+model PublishedResult {
+  id              String       @id @default(uuid())
+  answerSheetId   String       @unique
+  reviewId        String       @unique
+  studentId       String
+  examId          String
+  status          ResultStatus @default(PUBLISHED)
+  approvedMarks   Decimal      @db.Decimal(8, 2)
+  maxMarks        Decimal      @db.Decimal(8, 2)
+  percentage      Decimal      @db.Decimal(5, 2)
+  grade           String?      @db.VarChar(20)       // null when no grading scale configured
+  studentFeedback String?      @db.Text              // teacher-written, student-visible only
+  publishedById   String
+  publishedAt     DateTime     @default(now())
+  withdrawnById   String?
+  withdrawnAt     DateTime?
+  withdrawReason  String?      @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answerSheet  AnswerSheet    @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  review       TeacherReview  @relation(fields: [reviewId],      references: [id], onDelete: Cascade)
+  student      User           @relation("StudentResults",        fields: [studentId],    references: [id], onDelete: Cascade)
+  exam         Exam           @relation(fields: [examId],        references: [id], onDelete: Cascade)
+  publishedBy  User           @relation("PublishedBy",           fields: [publishedById], references: [id], onDelete: Cascade)
+  withdrawnBy  User?          @relation("WithdrawnBy",           fields: [withdrawnById], references: [id], onDelete: SetNull)
+  questionMarks PublishedQuestionMark[]
+
+  @@index([studentId])
+  @@index([examId])
+  @@index([status])
+  @@map("published_results")
+}
+
+/// Per-question approved mark snapshot. Immutable after publication.
+model PublishedQuestionMark {
+  id             String  @id @default(uuid())
+  resultId       String
+  questionId     String
+  questionNumber Int
+  questionText   String  @db.Text
+  approvedMarks  Decimal @db.Decimal(8, 2)
+  maxMarks       Decimal @db.Decimal(8, 2)
+
+  createdAt DateTime @default(now())
+
+  result   PublishedResult @relation(fields: [resultId],   references: [id], onDelete: Cascade)
+  question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([resultId, questionId])
+  @@index([resultId])
+  @@map("published_question_marks")
 }
 
 // ─── Future phase tables will be added below ─────────────────────────────────

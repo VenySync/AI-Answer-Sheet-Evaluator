@@ -19,11 +19,11 @@ export default function StudentDashboard() {
     <DashboardLayout
       title="Student Dashboard"
       navItems={[
-        { label: "Dashboard", href: "/student/dashboard" },
-        { label: "My Exams", href: "/student/exams" },
+        { label: "Dashboard",      href: "/student/dashboard" },
+        { label: "My Exams",       href: "/student/exams" },
         { label: "My Submissions", href: "/student/answer-sheets" },
-        { label: "My Results", href: "/student/results" },
-        { label: "Profile", href: "/student/profile" },
+        { label: "My Results",     href: "/student/results" },
+        { label: "Profile",        href: "/student/profile" },
       ]}
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -32,7 +32,7 @@ export default function StudentDashboard() {
             Welcome, {user?.fullName}!
           </h3>
           <p className="text-sm text-gray-500">
-            Submit answer sheets and track your evaluation status here.
+            Submit answer sheets and track your results here.
           </p>
         </div>
 
@@ -46,32 +46,29 @@ export default function StudentDashboard() {
           </p>
           <p className="text-xs text-green-600 mt-3 font-medium">✓ Available Now</p>
           <div className="flex gap-3 mt-2">
-            <Link
-              href="/student/answer-sheets/upload"
-              className="text-xs text-primary-600 hover:underline font-medium"
-            >
+            <Link href="/student/answer-sheets/upload"
+              className="text-xs text-primary-600 hover:underline font-medium">
               Upload →
             </Link>
-            <Link
-              href="/student/answer-sheets"
-              className="text-xs text-primary-600 hover:underline font-medium"
-            >
+            <Link href="/student/answer-sheets"
+              className="text-xs text-primary-600 hover:underline font-medium">
               My Submissions →
             </Link>
           </div>
         </div>
 
-        {/* Phase 8 — future */}
+        {/* Phase 8 — now live */}
         <div className="dashboard-card bg-green-50 border-green-200">
           <div className="text-3xl mb-2">📊</div>
           <h3 className="font-semibold text-gray-900">View Results</h3>
           <p className="text-sm text-gray-500 mt-1">
-            Check your evaluated marks and teacher feedback once grading is
-            complete.
+            Check your officially published marks and teacher feedback.
           </p>
-          <p className="text-xs text-yellow-600 mt-3 font-medium">
-            Available in Phase 8
-          </p>
+          <p className="text-xs text-green-600 mt-3 font-medium">✓ Available Now</p>
+          <Link href="/student/results"
+            className="text-xs text-primary-600 hover:underline font-medium block mt-1">
+            My Results →
+          </Link>
         </div>
       </div>
 
