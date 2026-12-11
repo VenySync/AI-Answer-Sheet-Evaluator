@@ -54,6 +54,7 @@ model User {
   studentResults PublishedResult[]      @relation("StudentResults")
   publishedBy    PublishedResult[]      @relation("PublishedBy")
   withdrawnBy    PublishedResult[]      @relation("WithdrawnBy")
+  groundTruth    GroundTruthTranscript[] @relation("GroundTruthTranscripts")
   // submissions    Submission[]       (Phase 4)
   // teacherReviews TeacherReview[]    (Phase 7)
 
@@ -266,6 +267,7 @@ model AnswerSheetPage {
 
   answerSheet AnswerSheet @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
   ocrResults  OcrResult[]
+  groundTruth GroundTruthTranscript?
 
   @@unique([answerSheetId, pageNumber])
   @@index([answerSheetId])
@@ -497,5 +499,28 @@ model PublishedQuestionMark {
   @@map("published_question_marks")
 }
 
+// ─── Phase 9: Research Dashboard & Metrics ───────────────────────────────────
+
+/// Verified human transcription for one answer sheet page.
+/// CER and WER are only calculable when this record exists for a page.
+/// Without ground truth the metrics are reported as null — never fabricated.
+model GroundTruthTranscript {
+  id                String @id @default(uuid())
+  answerSheetPageId String @unique
+  language          String @db.VarChar(20) @default("ENGLISH")
+  transcribedText   String @db.Text
+  transcribedById   String
+  notes             String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  page           AnswerSheetPage @relation(fields: [answerSheetPageId], references: [id], onDelete: Cascade)
+  transcribedBy  User            @relation("GroundTruthTranscripts", fields: [transcribedById],  references: [id], onDelete: Cascade)
+
+  @@index([language])
+  @@map("ground_truth_transcripts")
+}
+
 // ─── Future phase tables will be added below ─────────────────────────────────
-// Phase 9: ResearchExperiment, ModelRunLog
+// Phase 10: Analytics, Audit, Re-evaluation

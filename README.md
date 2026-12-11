@@ -16,9 +16,73 @@
 | 6 | NLP Evaluation (LaBSE, Rubric Scoring) | ✅ Complete |
 | 7 | Teacher Review & Approval Workflow | ✅ Complete |
 | 8 | Student Results & Feedback | ✅ Complete |
-| 9 | Research Dashboard & Metrics | ⏳ Pending |
+| 9 | Research Dashboard & Metrics | ✅ Complete |
 | 10 | Analytics, Audit, Re-evaluation | ⏳ Pending |
 | 11 | Docker hardening & Documentation | ⏳ Pending |
+
+---
+
+## Phase 9 — What Was Completed
+
+### Research Dashboard & Metrics
+
+**Access control:** RESEARCHER and ADMIN roles only. Students, Teachers blocked (403).
+
+#### Database (migration `20261213000000_phase9_ground_truth`)
+
+| Model | Purpose |
+|-------|---------|
+| `GroundTruthTranscript` | Verified human transcription per page. CER/WER computed only when this record exists. |
+
+#### Backend — New research module
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /api/research/summary` | System-wide counts (sheets, pages, evaluations, reviews, publications, ground truth), language distribution, processing rates |
+| `GET /api/research/ocr-metrics` | CER/WER per language+engine (null when no ground truth), engine usage stats, processing times (avg/median/p95) |
+| `GET /api/research/evaluation-metrics` | MAE, RMSE, normalised MAE, teacher modification rate — overall and per language |
+| `GET /api/research/processing-performance` | OCR + NLP timing stats, engine breakdown, failure counts |
+| `POST /api/research/ground-truth` | Add/update verified ground truth (upsert by page ID) |
+| `GET /api/research/ground-truth` | List ground truth entries |
+| `GET /api/research/export/evaluation.csv` | Privacy-safe aggregate evaluation metrics CSV |
+| `GET /api/research/export/ocr.csv` | Privacy-safe OCR metrics CSV |
+
+**Tests:** 56 new tests (34 unit + 22 integration) · **237/237 total backend tests pass**
+
+#### Metric implementations
+
+| Metric | Implementation | Ground truth required |
+|--------|---------------|----------------------|
+| CER | Wagner-Fischer edit distance on character arrays | ✓ |
+| WER | Wagner-Fischer edit distance on word arrays | ✓ |
+| MAE | Mean absolute error on (aiMark, teacherMark) pairs | No (from approved reviews) |
+| RMSE | Root mean squared error | No |
+| Teacher modification rate | Fraction of criteria where teacher changed AI mark | No |
+| Processing times | avg/median/p95/min/max per engine | No |
+
+#### Frontend — Researcher pages (4 new, 0 TS errors, clean build)
+
+| Page | Description |
+|------|-------------|
+| `/researcher/dashboard` | System overview: summary cards, rate gauges, language distribution, ground-truth status, quick links; date/language filters; CSV download buttons |
+| `/researcher/ocr-metrics` | CER/WER table (with "N/A — no ground truth" notice when missing), engine usage + confidence table, processing time stats |
+| `/researcher/metrics` | MAE/RMSE/teacher-modification overall + per-language breakdown, processing performance; AI disclaimer always visible |
+| `/researcher/ground-truth` | Add/update verified transcriptions (page ID + text + language + notes); list existing entries |
+
+#### Documented limitations (honesty-first)
+
+| Metric | Limitation |
+|--------|-----------|
+| CER/WER for Tamil | Tesseract `tam` tessdata is printed-text trained; handwritten accuracy ~40–60%. Ground truth needed for real CER/WER. |
+| CER/WER for Sinhala | Same limitation as Tamil. No handwritten Sinhala OCR model exists in open source. |
+| MAE/RMSE | Measures AI-vs-teacher agreement on the reviewed sample only. Does not measure grading correctness. |
+| AI similarity score | LaBSE cosine similarity is a semantic proxy, not a verified grading signal. Never reported as "accuracy". |
+
+#### Privacy safeguards
+
+- CSV exports aggregate by language/exam only — no student names, emails, or IDs
+- Research endpoints return zero personal information about students
+- Ground truth is indexed by page ID only, not by student name
 
 ---
 
